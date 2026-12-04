@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Код-портрет</title>
+<style>
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/JetBrainsMono-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/Onest-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/Onest-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Layout: one column. Header with language switch, a drop strip, a toolbar, then a code-editor window that holds the result. */
+:root {
+  --bg: #12141a;
+  --panel: #1a1d25;
+  --edge: #2b303b;
+  --fg: #d9dce3;
+  --muted: #8d94a5;
+  --accent: #8fd3b4;
+  --accent-ink: #0d1a14;
+  --warn: #f0b36b;
+  --c-kw: #c586c0;
+  --c-str: #ce9178;
+  --c-num: #b5cea8;
+  --c-com: #6a9955;
+  --c-id: #9cdcfe;
+  --c-fn: #dcdcaa;
+  --c-p: #d4d4d4;
+  --font-ui: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 var(--font-ui);
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 40px;
+}
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+h1 { margin: 0; font: 600 26px/1.15 var(--font-ui); letter-spacing: -0.01em; text-wrap: balance; }
+h1 span { color: var(--accent); font-family: var(--font-code); font-weight: 400; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button {
+  font: 500 14px var(--font-ui); color: var(--muted); background: none; border: 0;
+  padding: 6px 14px; border-radius: 6px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--edge); color: var(--fg); }
+button:focus-visible, label:focus-within, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.drop {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border: 1.5px dashed var(--edge); border-radius: 10px; padding: 16px 18px;
+  background: var(--panel); cursor: pointer; transition: border-color .15s, background .15s;
+}
+.drop:hover, body.dragging .drop { border-color: var(--accent); background: #1b2420; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.drop .ico { font: 400 22px var(--font-code); color: var(--accent); }
+.drop b { font-weight: 600; }
+.drop small { color: var(--muted); }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.ctl { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.ctl input[type=range] { width: 130px; accent-color: var(--accent); }
+.ctl output { color: var(--fg); font: 400 13px var(--font-code); min-width: 3ch; }
+.ctl input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+.btn {
+  font: 600 14px var(--font-ui); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+}
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.ghost { background: var(--panel); color: var(--fg); border: 1px solid var(--edge); margin-left: 0; min-width: 96px; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+
+.editor { border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; background: var(--ed-bg, #0f1116); position: relative; }
+.tabs { display: flex; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--edge); font: 400 13px var(--font-code); }
+.dots { display: flex; gap: 6px; align-items: center; padding: 0 14px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--edge); }
+.tab { padding: 9px 16px; background: var(--ed-bg, #0f1116); color: var(--fg); border-right: 1px solid var(--edge); }
+.body { display: flex; min-height: 200px; position: relative; }
+.gutter, .code { margin: 0; font-family: var(--font-code); line-height: 1.2; padding-block: 12px; }
+.gutter { color: #4a5160; text-align: right; user-select: none; padding-inline: 0 1.2ch; flex: none; }
+.code { color: var(--c-p); white-space: pre; flex: 1; min-width: 0; overflow: hidden; }
+.code span { font-weight: 400; }
+.k-kw { color: var(--c-kw); } .k-str { color: var(--c-str); } .k-num { color: var(--c-num); }
+.k-com { color: var(--c-com); } .k-id { color: var(--c-id); } .k-fn { color: var(--c-fn); } .k-p { color: var(--c-p); }
+.code span.k-m { opacity: 1; font-weight: 400 !important; }
+.k-m.l1 { color: var(--m1); } .k-m.l2 { color: var(--m2); } .k-m.l3 { color: var(--m3); } .k-m.l4 { color: var(--m4); }
+.k-m.l5 { color: var(--m5); } .k-m.l6 { color: var(--m6); } .k-m.l7 { color: var(--m7); } .k-m.l8 { color: var(--m8); }
+input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--edge); border-radius: 6px; background: none; cursor: pointer; }
+.mini { font: 500 12px var(--font-ui); color: var(--muted); background: none; border: 1px solid var(--edge); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+#cr { font: 400 12px var(--font-code); }
+.code span.k-m.l7, .code span.k-m.l8 { font-weight: 700 !important; }
+.l1 { opacity: .38; } .l2 { opacity: .62; } .l3 { opacity: .85; } .l4 { opacity: 1; font-weight: 700 !important; }
+.status { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: space-between; padding: 6px 14px; background: #1d3a4a; color: #cfe6f2; font: 400 12px var(--font-code); }
+.status.err { background: #4a2a22; color: #ffd9c9; }
+.busy {
+  position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: rgba(15,17,22,.82); color: var(--fg); font-size: 14px; z-index: 2;
+}
+.busy.on { display: flex; }
+.spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--edge); border-top-color: var(--accent); animation: sp .8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+@media (max-width: 520px) { .btn { margin-left: 0; } h1 { font-size: 22px; } }
+
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.tools .seg { flex: none; }
+.code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.code span.k-ink { color: var(--ink); opacity: 1; font-weight: 400 !important; }
+.code span.k-field { color: var(--field); opacity: 1; font-weight: 400 !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Код<span>-</span>портрет</h1>
+      <p class="sub">Картинка превращается в рисунок из символов кода.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Язык кода">
+      <button type="button" data-lang="py" aria-pressed="true">Python</button>
+      <button type="button" data-lang="cpp" aria-pressed="false">C++</button>
+    </div>
+  </header>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/*,video/*">
+    <span class="ico">&gt;_</span>
+    <span><b>Перетащите картинку или видео сюда</b> или нажмите, чтобы выбрать<br><small>PNG, JPG, WebP, GIF; видео MP4, WebM, MOV до 10 МБ. Файл не покидает браузер.</small></span>
+  </label>
+
+  <div class="stack">
+  <div class="tools">
+    <div class="ctl"><label for="cols">Ширина</label><input type="range" id="cols" min="40" max="220" value="110"><output id="colsOut">110</output></div>
+    <div class="ctl"><label for="con">Контраст</label><input type="range" id="con" min="60" max="220" value="130"><output id="conOut">130</output></div>
+    <div class="ctl"><label for="trk">Трекинг</label><input type="range" id="trk" min="-5" max="40" value="0"><output id="trkOut">0</output></div>
+    <label class="ctl"><input type="checkbox" id="inv"> Инвертировать</label>
+    <label class="ctl"><input type="checkbox" id="mono"> Ч/Б, 8 оттенков</label>
+    <div class="ctl"><label for="tc">Цвет текста</label><input type="color" id="tc" value="#d4d4d4"><button class="mini" id="tcReset" type="button" hidden>Сбросить</button></div>
+    <div class="ctl"><label for="bg">Фон</label><input type="color" id="bg" value="#0f1116"><button class="mini" id="bgReset" type="button" hidden>Сбросить</button></div>
+    <span class="ctl" id="cr"></span>
+    <div class="acts">
+      <button class="btn ghost" id="play" type="button" hidden>Пауза</button>
+      <button class="btn ghost" id="png" type="button" hidden>Скачать PNG</button>
+      <button class="btn ghost" id="svg" type="button">Скачать SVG</button>
+      <button class="btn ghost" id="vbtn" type="button" hidden>Скачать видео</button>
+      <button class="btn" id="copy" type="button">Копировать текст</button>
+    </div>
+  </div>
+  <div class="tools">
+    <div class="ctl">
+      <span id="bgModeLabel">Оформление фона</span>
+      <div class="seg" role="group" aria-labelledby="bgModeLabel">
+        <button type="button" data-bgmode="plain" aria-pressed="true">Как сейчас</button>
+        <button type="button" data-bgmode="code" aria-pressed="false">Код на фоне</button>
+      </div>
+    </div>
+    <div class="ctl" id="bgTextCtl" hidden>
+      <label for="btc">Цвет текста на фоне</label>
+      <input type="color" id="btc" value="#4a4c4f">
+      <button class="mini" id="btcReset" type="button" hidden>Сбросить</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="editor">
+    <div class="tabs"><div class="dots"><i></i><i></i><i></i></div><div class="tab" id="tabName">image.py</div></div>
+    <div class="body" id="body">
+      <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+      <pre class="code" id="out" aria-label="Результат"></pre>
+      <div class="busy" id="busy" role="status"><div class="spin"></div><div>Конвертация…</div></div>
+    </div>
+    <div class="status" id="status"><span id="st1">Пример</span><span id="st2"></span></div>
+  </div>
+  <p class="hint">У видео текст на экране не сдвигается, меняется только яркость символов. Яркие участки кадра становятся плотным кодом, тёмные остаются пустыми. Если рисунок вышел бледным, поднимите контраст или включите инверсию.</p>
+</div>
+<script>
+(function () {
+  var SN = {
+    py: {
+      file: "image.py", label: "Python 3.12", heavy: "@%&#", cm: "#",
+      kw: "import from def class return for in if else elif while not and or is None True False self with as lambda print range int len",
+      code: [
+        "import numpy as np",
+        "from PIL import Image",
+        "",
+        "PALETTE = \" .:-=+*#%@\"",
+        "RATIO = 0.5  # glyph aspect",
+        "",
+        "def load(path, width=110):",
+        "    img = Image.open(path).convert(\"L\")",
+        "    height = int(width * img.height / img.width * RATIO)",
+        "    return img.resize((width, height))",
+        "",
+        "def levels(pixels, low=2, high=98):",
+        "    lo, hi = np.percentile(pixels, [low, high])",
+        "    return np.clip((pixels - lo) / max(hi - lo, 1e-6), 0, 1)",
+        "",
+        "def render(img, invert=False):",
+        "    pixels = levels(np.asarray(img, dtype=np.float32))",
+        "    rows = []",
+        "    for y, row in enumerate(pixels):",
+        "        if invert:",
+        "            row = 1.0 - row",
+        "        line = \"\".join(PALETTE[int(v * 9)] for v in row)",
+        "        rows.append(f\"{y:03d} {line}\")",
+        "    return \"\\n\".join(rows)",
+        "",
+        "class Sketch:",
+        "    def __init__(self, path, width=110):",
+        "        self.img = load(path, width)",
+        "        self.cache = {}",
+        "",
+        "    def run(self, contrast=1.3):",
+        "        key = (self.img.size, contrast)",
+        "        if key not in self.cache:",
+        "            self.cache[key] = render(self.img)",
+        "        text = self.cache[key]",
+        "        print(text)",
+        "        return len(text.splitlines())",
+        "",
+        "if __name__ == \"__main__\":",
+        "    rows = Sketch(\"input.png\").run()",
+        "    print(\"done:\", rows, \"rows\")"
+      ].join("\n")
+    },
+    cpp: {
+      file: "image.cpp", label: "C++17", heavy: "#&%@", cm: "//",
+      kw: "include using namespace int const auto return for if else while class struct void float double bool true false std string vector size_t static unsigned char public private new delete template typename",
+      code: [
+        "#include <algorithm>",
+        "#include <iostream>",
+        "#include <string>",
+        "#include <vector>",
+        "",
+        "using Row = std::vector<float>;",
+        "static const std::string PALETTE = \" .:-=+*#%@\";",
+        "constexpr float RATIO = 0.5f;  // glyph aspect",
+        "",
+        "struct Bitmap {",
+        "    int width = 0, height = 0;",
+        "    std::vector<Row> rows;",
+        "",
+        "    float at(int x, int y) const {",
+        "        return rows[y][x];",
+        "    }",
+        "};",
+        "",
+        "float clamp01(float v) {",
+        "    return std::max(0.0f, std::min(1.0f, v));",
+        "}",
+        "",
+        "std::string render(const Bitmap& bmp, bool invert = false) {",
+        "    std::string out;",
+        "    out.reserve(bmp.width * bmp.height);",
+        "    for (int y = 0; y < bmp.height; ++y) {",
+        "        for (int x = 0; x < bmp.width; ++x) {",
+        "            float v = clamp01(bmp.at(x, y));",
+        "            if (invert) v = 1.0f - v;",
+        "            out += PALETTE[static_cast<size_t>(v * 9)];",
+        "        }",
+        "        out += '\\n';",
+        "    }",
+        "    return out;",
+        "}",
+        "",
+        "template <typename T>",
+        "T lerp(T a, T b, float t) {",
+        "    return a + (b - a) * t;",
+        "}",
+        "",
+        "int main(int argc, char** argv) {",
+        "    Bitmap bmp;",
+        "    bmp.width = 110;",
+        "    bmp.height = static_cast<int>(bmp.width * RATIO);",
+        "    bmp.rows.assign(bmp.height, Row(bmp.width, 0.5f));",
+        "    std::cout << render(bmp) << std::endl;",
+        "    return 0;",
+        "}"
+      ].join("\n")
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var out = $("out"), gutter = $("gutter"), body = $("body"), busy = $("busy");
+  var state = { bg: "#0f1116", tc: null, btc: null, bgMode: "plain", lang: "py", src: null, name: "Пример", plain: "", cols: 110, rows: 0, sample: true, dlReady: true };
+  var streams = {};
+
+  function esc(s) { return s === "&" ? "&amp;" : s === "<" ? "&lt;" : s === ">" ? "&gt;" : s; }
+
+  function buildStream(lang) {
+    var d = SN[lang], kw = {};
+    d.kw.split(" ").forEach(function (w) { kw[w] = 1; });
+    var re = lang === "py"
+      ? /#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+\.?\d*|[A-Za-z_]\w*|\S/g
+      : /\/\/.*|#\s*\w+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+\.?\d*f?|[A-Za-z_]\w*|\S/g;
+    var res = [], m, src = d.code;
+    while ((m = re.exec(src))) {
+      var t = m[0], k = "p", ch = t.charAt(0);
+      if (t.indexOf(d.cm) === 0 && d.cm.length > 0 && !(lang === "cpp" && ch === "#")) k = "com";
+      else if (lang === "cpp" && ch === "#") k = "kw";
+      else if (ch === "#" && lang === "py") k = "com";
+      else if (ch === '"' || ch === "'") k = "str";
+      else if (/\d/.test(ch)) k = "num";
+      else if (/[A-Za-z_]/.test(ch)) {
+        k = kw[t] ? "kw" : (src.charAt(re.lastIndex) === "(" ? "fn" : "id");
+      }
+      for (var i = 0; i < t.length; i++) res.push({ c: t.charAt(i), k: k });
+    }
+    return res;
+  }
+  function stream(lang) { return streams[lang] || (streams[lang] = buildStream(lang)); }
+
+  var LIGHT = ".,'`:;-_";
+
+  // Theme: background + text colour. Tones are mixed between background and text colour, so relief survives any pair.
+  var SYN_DARK = { kw: "#c586c0", str: "#ce9178", num: "#b5cea8", com: "#6a9955", id: "#9cdcfe", fn: "#dcdcaa", p: "#d4d4d4" };
+  var SYN_LIGHT = { kw: "#af00db", str: "#a31515", num: "#098658", com: "#008000", id: "#001080", fn: "#795e26", p: "#333333" };
+  function rgb(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function lum(h) { var r = rgb(h); return 0.2126 * lin(r[0]) + 0.7152 * lin(r[1]) + 0.0722 * lin(r[2]); }
+  function mix(a, b, t) {
+    var A = rgb(a), B = rgb(b);
+    return "#" + [0, 1, 2].map(function (i) { return ("0" + Math.round(A[i] + (B[i] - A[i]) * t).toString(16)).slice(-2); }).join("");
+  }
+
+  // «Код на фоне»: one code string for the whole grid. 0.3 keeps the field close to the background, still readable.
+  var FIELD_T = 0.3;
+  var fieldCache = {};
+  function fieldText(lang) {
+    if (fieldCache[lang]) return fieldCache[lang];
+    return fieldCache[lang] = SN[lang].code.replace(/\s+/g, " ").trim();
+  }
+  function portraitInk() {
+    if (state.tc) return state.tc;
+    return lum(state.bg) > 0.4 ? "#333333" : "#d4d4d4";
+  }
+  function fieldColor() {
+    if (state.btc) return state.btc;
+    return mix(state.bg, portraitInk(), FIELD_T);
+  }
+  var themeKey = "", THEME = null;
+  function applyTheme(mono) {
+    var bg = state.bg, light = lum(bg) > 0.4;
+    var base = state.tc || (light ? "#000000" : "#ffffff");
+    var key = [bg, base, light, mono].join();
+    if (key === themeKey) return THEME;
+    themeKey = key;
+    var syn = light ? SYN_LIGHT : SYN_DARK, ramp = [""], i;
+    for (i = 1; i <= 8; i++) ramp.push(mix(bg, base, 0.18 + 0.82 * (i - 1) / 7));
+    document.querySelector(".editor").style.setProperty("--ed-bg", bg);
+    Object.keys(syn).forEach(function (n) {
+      if (light) out.style.setProperty("--c-" + n, syn[n]); else out.style.removeProperty("--c-" + n);
+    });
+    for (i = 1; i <= 8; i++) out.style.setProperty("--m" + i, ramp[i]);
+    gutter.style.color = light ? "#9aa0ad" : "";
+    var L1 = lum(bg), L2 = lum(mono ? base : syn.p);
+    var ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    $("cr").textContent = "Контраст " + ratio.toFixed(1) + ":1";
+    $("cr").style.color = ratio < 3 ? "var(--warn)" : "";
+    THEME = { bg: bg, ramp: ramp, syn: syn };
+    return THEME;
+  }
+
+  function convert() {
+    var cv = state.src;
+    if (!cv) return;
+    var N = +$("cols").value, con = +$("con").value / 100, inv = $("inv").checked, mono = $("mono").checked || !!state.tc, ls = +$("trk").value / 100, th = applyTheme($("mono").checked || !!state.tc);
+    state.ls = ls;
+    var sw = cv.videoWidth || cv.width, sh = cv.videoHeight || cv.height;
+    if (!sw || !sh) return;
+    var R = Math.max(4, Math.round(N * (sh / sw) * ((0.6 + ls) / 1.2)));
+    var c = document.createElement("canvas");
+    c.width = N; c.height = R;
+    var g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high";
+    g.fillStyle = "#000"; g.fillRect(0, 0, N, R);
+    g.drawImage(cv, 0, 0, N, R);
+    var px = g.getImageData(0, 0, N, R).data, n = N * R, lum = new Float32Array(n), i;
+    for (i = 0; i < n; i++) lum[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+    var sorted = Array.prototype.slice.call(lum).sort(function (a, b) { return a - b; });
+    var lo = sorted[Math.floor(n * 0.02)], hi = sorted[Math.min(n - 1, Math.floor(n * 0.98))];
+    if (hi - lo < 0.05) hi = lo + 0.05;
+    if (state.video) {
+      if (state.lv) { lo = state.lv[0] * 0.85 + lo * 0.15; hi = state.lv[1] * 0.85 + hi * 0.15; }
+      state.lv = [lo, hi];
+    }
+
+    var fieldMode = state.bgMode === "code";
+    var ink = portraitInk(), fcol = fieldColor();
+    if (!state.btc && $("btc").value !== fcol) $("btc").value = fcol;
+    out.style.setProperty("--ink", ink);
+    out.style.setProperty("--field", fcol);
+
+    var st = stream(state.lang), pos = 0, heavy = SN[state.lang].heavy, hp = 0;
+    var html = [], plain = [];
+    var gc = new Array(n), gk = new Array(n), gl = new Uint8Array(n);
+    if (fieldMode) {
+      var text = fieldText(state.lang), tlen = text.length;
+      var cut = $("mono").checked ? 0.05 : 0.14;
+      for (var y2 = 0; y2 < R; y2++) {
+        var rowH2 = "", rowP2 = "", runK2 = "", run2 = "";
+        for (var x2 = 0; x2 < N; x2++) {
+          var v2 = (lum[y2 * N + x2] - lo) / (hi - lo);
+          v2 = Math.max(0, Math.min(1, (v2 - 0.5) * con + 0.5));
+          if (inv) v2 = 1 - v2;
+          var ch2 = text.charAt((y2 * N + x2) % tlen);
+          var k2 = v2 >= cut ? "ink" : "field";
+          rowP2 += ch2;
+          gc[y2 * N + x2] = ch2; gk[y2 * N + x2] = k2; gl[y2 * N + x2] = 0;
+          if (k2 !== runK2) {
+            if (run2) rowH2 += '<span class="k-' + runK2 + '">' + run2 + "</span>";
+            run2 = ""; runK2 = k2;
+          }
+          run2 += esc(ch2);
+        }
+        if (run2) rowH2 += '<span class="k-' + runK2 + '">' + run2 + "</span>";
+        html.push(rowH2); plain.push(rowP2);
+      }
+    } else for (var y = 0; y < R; y++) {
+      var rowH = "", rowP = "", runK = "", runL = 0, run = "";
+      for (var x = 0; x < N; x++) {
+        var v = (lum[y * N + x] - lo) / (hi - lo);
+        v = Math.max(0, Math.min(1, (v - 0.5) * con + 0.5));
+        if (inv) v = 1 - v;
+        var ch = " ", k = "p", lv = 0;
+        if (v >= (mono ? 0.05 : 0.14)) {
+          if (state.video) { pos = y * N + x; hp = x + y; }
+          if (v < 0.36) { ch = LIGHT.charAt(Math.max(0, Math.floor((v - 0.14) / 0.22 * LIGHT.length)) % LIGHT.length); lv = 1; k = "p"; }
+          else if (v < 0.9) {
+            var s = st[pos++ % st.length]; ch = s.c; k = s.k;
+            lv = v < 0.55 ? 1 : v < 0.72 ? 2 : 3;
+            if (v < 0.5 && ch === "_") ch = "-";
+          } else {
+            var s2 = st[pos++ % st.length];
+            if (/[A-Za-z0-9]/.test(s2.c)) { ch = s2.c; k = s2.k; }
+            else { ch = heavy.charAt(hp++ % heavy.length); k = "p"; }
+            lv = 4;
+          }
+          if (mono) { k = "m"; lv = Math.max(1, Math.min(8, Math.ceil((v - 0.05) / 0.95 * 8))); }
+        }
+        rowP += ch;
+        gc[y * N + x] = ch; gk[y * N + x] = k; gl[y * N + x] = lv;
+        var key = ch === " " ? "" : k + lv;
+        if (key !== runK) {
+          if (run) rowH += runK ? '<span class="k-' + runK.slice(0, -1) + " l" + runK.slice(-1) + '">' + run + "</span>" : run;
+          run = ""; runK = key;
+        }
+        run += esc(ch);
+      }
+      if (run) rowH += runK ? '<span class="k-' + runK.slice(0, -1) + " l" + runK.slice(-1) + '">' + run + "</span>" : run;
+      html.push(rowH); plain.push(rowP.replace(/\s+$/, ""));
+    }
+    out.innerHTML = html.join("\n");
+    state.plain = plain.join("\n"); state.cols = N; state.rows = R;
+    state.grid = { N: N, R: R, c: gc, k: gk, l: gl, mono: mono, ls: ls, bg: th.bg, ramp: th.ramp, syn: th.syn, field: fieldMode, ink: ink, fieldColor: fcol };
+    var dims = N + "x" + R + "/" + ls;
+    if (state.dims !== dims) {
+      state.dims = dims;
+      var nums = []; for (i = 1; i <= R; i++) nums.push(i);
+      gutter.textContent = nums.join("\n");
+      fit();
+    }
+    status();
+  }
+
+  function fit() {
+    var w = body.clientWidth, digits = String(state.rows || 10).length;
+    var ls = state.ls || 0;
+    var fs = w / ((0.6 + ls) * state.cols + 0.6 * (digits + 3.4));
+    fs = Math.max(3, Math.min(16, fs));
+    out.style.letterSpacing = ls + "em";
+    out.style.fontSize = gutter.style.fontSize = fs.toFixed(2) + "px";
+    gutter.style.minWidth = (digits + 2.2) + "ch";
+  }
+
+  // PNG button only for an uploaded photo, video button only for an uploaded video
+  function updateBtns() {
+    $("png").hidden = !(state.dlReady && !state.sample && !state.video);
+    $("svg").hidden = false;
+    $("vbtn").hidden = !(state.video && window.MediaRecorder);
+  }
+
+  function status() {
+    updateBtns();
+    var d = SN[state.lang];
+    $("st1").textContent = state.sample ? "Пример · загрузите картинку или видео" : (state.video ? "Видео · " : "Готово · ") + state.name;
+    $("st2").textContent = "Ln " + state.rows + ", Col " + state.cols + " · UTF-8 · " + d.label;
+    $("st1").parentNode.classList.remove("err");
+    $("tabName").textContent = d.file;
+  }
+
+  function showError(msg) {
+    var s = $("status"); s.classList.add("err"); $("st1").textContent = msg;
+  }
+
+  var MAX_VIDEO = 10 * 1024 * 1024;
+  var vid = document.createElement("video");
+  vid.muted = true; vid.loop = true; vid.playsInline = true; vid.setAttribute("playsinline", "");
+  vid.style.cssText = "position:absolute;width:2px;height:2px;opacity:0;pointer-events:none";
+  document.body.appendChild(vid);
+  var vidUrl = "", loopId = 0;
+
+  function stopVideo() {
+    cancelAnimationFrame(loopId); vid.pause();
+    if (vidUrl) { URL.revokeObjectURL(vidUrl); vidUrl = ""; }
+    vid.removeAttribute("src"); vid.onloadeddata = vid.onerror = null;
+    state.video = false; state.lv = null; state.dims = "";
+    $("play").hidden = true; $("vbtn").hidden = true;
+  }
+  function startLoop() {
+    cancelAnimationFrame(loopId);
+    var last = 0;
+    (function tick(t) {
+      loopId = requestAnimationFrame(tick);
+      if (t - last < 80 || vid.paused || vid.readyState < 2) return;
+      last = t; convert();
+    })(0);
+  }
+  function loadVideo(file) {
+    if (file.size > MAX_VIDEO) { showError("Видео " + (file.size / 1048576).toFixed(1) + " МБ, лимит 10 МБ: " + file.name); return; }
+    stopVideo(); busy.classList.add("on");
+    vidUrl = URL.createObjectURL(file);
+    vid.onloadeddata = function () {
+      state.src = vid; state.video = true; state.name = file.name; state.sample = false; state.lv = null; state.dims = "";
+      var p = vid.play(); if (p && p.catch) p.catch(function () {});
+      $("play").hidden = false; $("play").textContent = "Пауза";
+      $("vbtn").hidden = !window.MediaRecorder;
+      convert(); busy.classList.remove("on"); startLoop();
+    };
+    vid.onerror = function () { busy.classList.remove("on"); showError("Браузер не может воспроизвести это видео: " + file.name); };
+    vid.src = vidUrl; vid.load();
+  }
+
+  function load(file) {
+    if (!file) return;
+    if (/^video\//.test(file.type)) { loadVideo(file); return; }
+    if (!/^image\//.test(file.type)) { showError("Это не картинка и не видео: " + file.name); return; }
+    stopVideo();
+    busy.classList.add("on");
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      setTimeout(function () {
+        var scale = Math.min(1, 900 / im.naturalWidth);
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(im.naturalHeight * scale));
+        var g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+        g.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        state.src = c; state.name = file.name; state.sample = false;
+        convert();
+        busy.classList.remove("on");
+      }, 60);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); busy.classList.remove("on"); showError("Не удалось открыть файл: " + file.name); };
+    im.src = url;
+  }
+
+  function makeSample() {
+    var c = document.createElement("canvas"); c.width = 640; c.height = 400;
+    var g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, 640, 400);
+    var r = g.createRadialGradient(270, 160, 10, 320, 200, 150);
+    r.addColorStop(0, "#fff"); r.addColorStop(0.55, "#8a8a8a"); r.addColorStop(1, "#050505");
+    g.fillStyle = r; g.beginPath(); g.arc(320, 200, 140, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(320, 215); g.rotate(-0.28); g.scale(1, 0.26);
+    g.strokeStyle = "#e8e8e8"; g.lineWidth = 26; g.beginPath(); g.arc(0, 0, 250, 0, Math.PI * 2); g.stroke();
+    g.restore();
+    return c;
+  }
+
+  // controls
+  function bindRange(id, outId) {
+    var el = $(id);
+    el.addEventListener("input", function () { $(outId).textContent = el.value; schedule(); });
+  }
+  var raf = 0;
+  function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(convert); }
+  bindRange("trk", "trkOut");
+  bindRange("cols", "colsOut"); bindRange("con", "conOut");
+  $("inv").addEventListener("change", convert);
+  $("mono").addEventListener("change", convert);
+  $("tc").addEventListener("input", function (e) { state.tc = e.target.value; $("tcReset").hidden = false; schedule(); });
+  $("tcReset").addEventListener("click", function () { state.tc = null; $("tcReset").hidden = true; $("tc").value = "#d4d4d4"; convert(); });
+  $("bg").addEventListener("input", function (e) { state.bg = e.target.value; $("bgReset").hidden = false; schedule(); });
+  $("bgReset").addEventListener("click", function () { state.bg = "#0f1116"; $("bgReset").hidden = true; $("bg").value = "#0f1116"; convert(); });
+
+  document.querySelectorAll(".seg button[data-bgmode]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.bgMode = b.getAttribute("data-bgmode");
+      document.querySelectorAll(".seg button[data-bgmode]").forEach(function (o) {
+        o.setAttribute("aria-pressed", o === b ? "true" : "false");
+      });
+      $("bgTextCtl").hidden = state.bgMode !== "code";
+      convert();
+    });
+  });
+  $("btc").addEventListener("input", function (e) { state.btc = e.target.value; $("btcReset").hidden = false; schedule(); });
+  $("btcReset").addEventListener("click", function () { state.btc = null; $("btcReset").hidden = true; convert(); });
+
+  document.querySelectorAll(".seg button[data-lang]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.lang = b.getAttribute("data-lang");
+      document.querySelectorAll(".seg button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      convert();
+    });
+  });
+
+  $("file").addEventListener("change", function (e) { load(e.target.files[0]); e.target.value = ""; });
+  ["dragenter", "dragover"].forEach(function (t) {
+    window.addEventListener(t, function (e) { e.preventDefault(); document.body.classList.add("dragging"); });
+  });
+  window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault(); document.body.classList.remove("dragging");
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) load(f);
+  });
+
+  // PNG, SVG and video. Downloads stay in the browser; nothing is uploaded.
+  var ALPHA = [1, 0.38, 0.62, 0.85, 1];
+  function cellStyle(G, i) {
+    var ch = G.c[i];
+    if (G.field) return { ch: ch, fill: G.k[i] === "ink" ? G.ink : G.fieldColor, op: 1, bold: false, draw: ch !== " " };
+    if (ch === " ") return { ch: ch, fill: G.bg, op: 0, bold: false, draw: false };
+    var k = G.k[i], lv = G.l[i];
+    if (k === "m") return { ch: ch, fill: G.ramp[lv] || G.ramp[8], op: 1, bold: lv >= 7, draw: true };
+    return { ch: ch, fill: G.syn[k] || G.syn.p, op: ALPHA[lv] || 1, bold: lv === 4, draw: true };
+  }
+  function metrics(G, maxW) {
+    var fsz = Math.max(6, Math.min(48, Math.round((maxW || 4000) / ((0.6 + G.ls) * G.N))));
+    var cw = (0.6 + G.ls) * fsz, lh = 1.2 * fsz, pad = Math.round(fsz * 2);
+    var W = 2 * Math.ceil((G.N * cw + pad * 2) / 2), H = 2 * Math.ceil((G.R * lh + pad * 2) / 2);
+    return { fsz: fsz, cw: cw, lh: lh, pad: pad, W: W, H: H };
+  }
+  function renderPng(maxW, reuse) {
+    var G = state.grid, m = metrics(G, maxW);
+    var c = reuse || document.createElement("canvas");
+    if (c.width !== m.W || c.height !== m.H) { c.width = m.W; c.height = m.H; }
+    var g = c.getContext("2d");
+    g.globalAlpha = 1; g.fillStyle = G.bg; g.fillRect(0, 0, c.width, c.height);
+    g.textBaseline = "alphabetic";
+    var family = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', bold = null;
+    for (var y = 0; y < G.R; y++) {
+      for (var x = 0; x < G.N; x++) {
+        var stl = cellStyle(G, y * G.N + x);
+        if (!stl.draw) continue;
+        if (stl.bold !== bold) { bold = stl.bold; g.font = (bold ? "700 " : "400 ") + m.fsz + "px " + family; }
+        g.globalAlpha = stl.op; g.fillStyle = stl.fill;
+        g.fillText(stl.ch, m.pad + x * m.cw, m.pad + (y + 0.85) * m.lh);
+      }
+    }
+    g.globalAlpha = 1;
+    return c;
+  }
+  function downloadName(ext) {
+    var base = (state.sample ? "code-portrait" : state.name.replace(/\.[^.]+$/, "")) || "code-portrait";
+    return base + "-" + SN[state.lang].file.split(".")[1] + "." + ext;
+  }
+  function downloadBlob(blob, filename) {
+    var a = document.createElement("a");
+    var url = URL.createObjectURL(blob);
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  }
+  function pxn(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function svgEsc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function buildSvg() {
+    var G = state.grid, m = metrics(G, 4000), parts = [];
+    for (var y = 0; y < G.R; y++) {
+      var yPos = pxn(m.pad + (y + 0.85) * m.lh), run = null;
+      for (var x = 0; x < G.N; x++) {
+        var stl = cellStyle(G, y * G.N + x);
+        var key = stl.fill + "|" + stl.op + "|" + (stl.bold ? "b" : "n");
+        if (!run || run.key !== key) {
+          if (run) parts.push(run);
+          run = { key: key, fill: stl.fill, op: stl.op, bold: stl.bold, chars: "", xs: [], y: yPos };
+        }
+        run.chars += stl.ch;
+        run.xs.push(pxn(m.pad + x * m.cw));
+      }
+      if (run) parts.push(run);
+    }
+    var body = parts.map(function (run) {
+      var attrs = ' fill="' + run.fill + '" font-weight="' + (run.bold ? "700" : "400") + '" x="' + run.xs.join(" ") + '" y="' + run.y + '"';
+      if (run.op < 0.999) attrs += ' fill-opacity="' + pxn(run.op) + '"';
+      return "<tspan" + attrs + ">" + svgEsc(run.chars) + "</tspan>";
+    }).join("\n");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + pxn(m.W) + '" height="' + pxn(m.H) + '" viewBox="0 0 ' + pxn(m.W) + " " + pxn(m.H) + '">\n' +
+      "<title>Код-портрет</title>\n" +
+      '<rect width="' + pxn(m.W) + '" height="' + pxn(m.H) + '" fill="' + G.bg + '"/>\n' +
+      '<text font-family="JetBrains Mono, monospace" font-size="' + m.fsz + '" xml:space="preserve" style="white-space:pre;font-variant-ligatures:none">\n' +
+      body + "\n</text>\n</svg>\n";
+  }
+  function whenFonts() {
+    return document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load('400 24px "JetBrains Mono"'), document.fonts.load('700 24px "JetBrains Mono"')]).catch(function () {})
+      : Promise.resolve();
+  }
+  $("png").addEventListener("click", function () {
+    var b = $("png");
+    if (!state.grid) return;
+    b.disabled = true; b.textContent = "Готовлю PNG…";
+    var reset = function (t) { b.disabled = false; b.textContent = t || "Скачать PNG"; if (t) setTimeout(function () { b.textContent = "Скачать PNG"; }, 2000); };
+    whenFonts().then(function () {
+      renderPng(4000).toBlob(function (blob) {
+        if (!blob) { reset("Не вышло"); return; }
+        downloadBlob(blob, downloadName("png"));
+        reset("Сохранено");
+      }, "image/png");
+    });
+  });
+  $("svg").addEventListener("click", function () {
+    var b = $("svg");
+    if (!state.grid) return;
+    b.disabled = true; b.textContent = "Готовлю SVG…";
+    try {
+      downloadBlob(new Blob([buildSvg()], { type: "image/svg+xml;charset=utf-8" }), downloadName("svg"));
+      b.disabled = false; b.textContent = "Сохранено";
+    } catch (err) {
+      b.disabled = false; b.textContent = "Не вышло";
+    }
+    setTimeout(function () { b.textContent = "Скачать SVG"; }, 2000);
+  });
+  function exportVideo() {
+    var b = $("vbtn"), mime = "", label = "Скачать видео";
+    if (window.MediaRecorder) {
+      ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].some(function (t) {
+        if (MediaRecorder.isTypeSupported(t)) { mime = t; return true; }
+        return false;
+      });
+    }
+    if (!mime || !state.video || !isFinite(vid.duration) || !vid.duration) {
+      b.textContent = "Запись не поддерживается";
+      setTimeout(function () { b.textContent = label; }, 2500);
+      return;
+    }
+    var ext = mime.indexOf("mp4") === 0 ? "mp4" : "webm";
+    var ctrls = Array.prototype.slice.call(document.querySelectorAll("input, .tools button, .seg button"));
+    ctrls.forEach(function (e) { e.disabled = true; });
+    cancelAnimationFrame(loopId);
+    b.textContent = "Запись… 0%";
+    whenFonts().then(function () {
+      vid.pause(); vid.loop = false;
+      var go = function () {
+        vid.onseeked = null;
+        convert();
+        var c = renderPng(1280, null), chunks = [], finished = false, last = 0, raf2 = 0;
+        var rec = new MediaRecorder(c.captureStream(15), { mimeType: mime, videoBitsPerSecond: 6000000 });
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          vid.onended = null; vid.loop = true;
+          ctrls.forEach(function (e) { e.disabled = false; });
+          vid.currentTime = 0;
+          var p2 = vid.play(); if (p2 && p2.catch) p2.catch(function () {});
+          $("play").textContent = "Пауза"; startLoop();
+          b.textContent = label;
+          var blob = new Blob(chunks, { type: mime.split(";")[0] });
+          if (!blob.size) { b.textContent = "Не вышло"; setTimeout(function () { b.textContent = label; }, 2500); return; }
+          downloadBlob(blob, (state.name.replace(/\.[^.]+$/, "") || "code-portrait") + "-" + SN[state.lang].file.split(".")[1] + "." + ext);
+          b.textContent = "Сохранено";
+          setTimeout(function () { b.textContent = label; }, 2000);
+        };
+        var finish = function () {
+          if (finished) return; finished = true;
+          cancelAnimationFrame(raf2); vid.pause();
+          if (rec.state !== "inactive") rec.stop();
+        };
+        var tick = function (t) {
+          raf2 = requestAnimationFrame(tick);
+          if (t - last < 70) return;
+          last = t;
+          if (vid.readyState >= 2) { convert(); renderPng(1280, c); }
+          b.textContent = "Запись… " + Math.min(99, Math.round(vid.currentTime / vid.duration * 100)) + "%";
+        };
+        vid.onended = finish;
+        rec.start();
+        var p = vid.play(); if (p && p.catch) p.catch(finish);
+        raf2 = requestAnimationFrame(tick);
+        setTimeout(finish, vid.duration * 1000 + 4000);
+      };
+      if (vid.currentTime > 0.05) { vid.onseeked = go; vid.currentTime = 0; } else go();
+    });
+  }
+  $("vbtn").addEventListener("click", exportVideo);
+
+  $("play").addEventListener("click", function () {
+    if (vid.paused) { vid.play(); $("play").textContent = "Пауза"; }
+    else { vid.pause(); $("play").textContent = "Играть"; }
+  });
+
+  $("copy").addEventListener("click", function () {
+    var b = $("copy"), done = function (ok) {
+      b.textContent = ok ? "Скопировано" : "Выделено, нажмите Ctrl+C";
+      setTimeout(function () { b.textContent = "Копировать текст"; }, 1800);
+    };
+    var fallback = function () {
+      var r = document.createRange(); r.selectNodeContents(out);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); done(false);
+    };
+    try { navigator.clipboard.writeText(state.plain).then(function () { done(true); }, fallback); }
+    catch (e) { fallback(); }
+  });
+
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(body);
+  else window.addEventListener("resize", fit);
+
+  if (window.innerWidth < 600) { $("cols").value = 64; $("colsOut").textContent = 64; }
+  state.src = makeSample();
+  convert();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>
