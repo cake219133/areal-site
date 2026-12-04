@@ -12,7 +12,7 @@
   height: auto !important;
   display: block;
 }
-.offers.offers--v2 .section-label,
+.offers.offers--v2 > .container > .section-label,
 .offers.offers--v2 .section-title { position: relative; z-index: 2; text-align: center; }
 .offers.offers--v2 .offers__stage {
   position: relative;
@@ -32,6 +32,13 @@
   margin: 0 auto;
   overflow: visible;
 }
+.offers.offers--v2 .offers__media,
+.offers.offers--v2 .offers__media img {
+  width: var(--offer-w, 490px) !important;
+  height: var(--offer-h, 346px) !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+}
 .offers.offers--v2 .offers__item {
   position: absolute !important;
   inset: 0 !important;
@@ -46,7 +53,8 @@
 .offers.offers--v2 .offers__item.is-front { pointer-events: auto; z-index: 5; }
 .offers.offers--v2 .offers__media {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   border-radius: var(--offer-r, 16px);
   overflow: hidden;
   background: #f0f0eb;
@@ -57,22 +65,29 @@
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none;
-  aspect-ratio: auto !important;
-  object-fit: cover;
+  right: auto !important;
+  margin: 0 !important;
+  object-fit: cover !important;
+  object-position: center center !important;
   border-radius: 0;
-  transform-origin: center center;
-  will-change: transform, opacity;
+  /* Старый .offers__item img { left:50%; transform:translateX(-50%) } сдвигает кадр. GSAP его больше не трогает. */
+  transform: none !important;
 }
 .offers.offers--v2 .offers__text {
   position: absolute;
   top: 50%;
-  width: min(312px, 28vw);
+  width: 312px;
   padding: 0 !important;
   z-index: 6;
+  text-align: left;
   will-change: transform, opacity;
+}
+.offers.offers--v2 .offers__text .section-label {
+  display: block;
+  width: 100%;
+  margin: 0 0 16px;
+  text-align: left;
+  position: static;
 }
 .offers.offers--v2 .offers__item[data-side="left"] .offers__text {
   right: calc(100% + 48px);
@@ -110,6 +125,7 @@
     transform: translateX(-50%) !important;
     text-align: center;
   }
+  .offers.offers--v2 .offers__text,
   .offers.offers--v2 .offers__text .section-label,
   .offers.offers--v2 .offers__text p { text-align: center; max-width: none; }
   .offers.offers--v2 .offers__text .btn { margin-left: auto; margin-right: auto; }

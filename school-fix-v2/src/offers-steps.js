@@ -57,9 +57,9 @@ document.addEventListener('DOMContentLoaded', function () {
     return w >= 1280 ? 'desktop' : w >= 1024 ? 'tablet' : 'mobile';
   }
   function cardBox() {
-    var w = window.innerWidth;
-    var width = w >= 1280 ? 490 : w >= 1024 ? 420 : Math.min(490, Math.max(240, w - 32));
-    return { w: width, h: Math.round(width * 346 / 490), r: w >= 1024 ? 16 : 12 };
+    var fit = Math.min(490, Math.max(240, window.innerWidth - 32));
+    var width = fit >= 490 ? 490 : fit;
+    return { w: width, h: Math.round(width * 346 / 490), r: width >= 490 ? 16 : 12 };
   }
   function applyBox() {
     var b = cardBox();
@@ -130,8 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Исходник Lassie ставит opacity видео 0.5-depth/5 (0.3 и 0.1) — на статичных фото стопка пропадает.
     // Оставляем ободок читаемым, как на референс-кадре: 0.84 и 0.68.
     tl.to(card.img, { opacity: depth <= 0 ? 1 : Math.max(0.62, 1 - 0.16 * depth), duration: cfg.activeDur }, 0);
-    tl.set(card.parts, { autoAlpha: 0 }, 0);
-    tl.to(card.parts, { yPercent: (90 - front) * depth, duration: cfg.activeDur }, 0);
+    tl.set(card.parts, { autoAlpha: 0, x: 0, xPercent: 0, yPercent: 0 }, 0);
     return tl;
   }
   function active(card) {
@@ -139,16 +138,17 @@ document.addEventListener('DOMContentLoaded', function () {
     var dur = textDur();
     var at = textAt();
     tl.to(card.media, { scale: 1, yPercent: 0, y: 0, opacity: 1, duration: cfg.activeDur }, 0);
-    tl.fromTo(card.img, { scale: cfg.innerFrom }, { scale: 1, opacity: 1, duration: cfg.activeDur, ease: 'none' }, 0);
+    tl.to(card.img, { opacity: 1, duration: cfg.activeDur, ease: 'none' }, 0);
+    var shift = captionShift(card);
     card.texts.forEach(function (node, idx) {
-      tl.fromTo(node, { autoAlpha: 0, yPercent: cfg.textFrom }, {
-        autoAlpha: 1, yPercent: 0, duration: dur, ease: 'none', immediateRender: false
+      tl.fromTo(node, { autoAlpha: 0, y: shift, yPercent: 0, x: 0, xPercent: 0 }, {
+        autoAlpha: 1, y: 0, yPercent: 0, x: 0, xPercent: 0, duration: dur, ease: 'none', immediateRender: false
       }, at + idx * cfg.btnStep);
     });
     if (card.btn) {
       var lastStart = at + Math.max(0, card.texts.length - 1) * cfg.btnStep;
-      tl.fromTo(card.btn, { autoAlpha: 0, yPercent: cfg.textFrom }, {
-        autoAlpha: 1, yPercent: 0, duration: dur, ease: 'none', immediateRender: false
+      tl.fromTo(card.btn, { autoAlpha: 0, y: shift, yPercent: 0, x: 0, xPercent: 0 }, {
+        autoAlpha: 1, y: 0, yPercent: 0, x: 0, xPercent: 0, duration: dur, ease: 'none', immediateRender: false
       }, lastStart + cfg.btnStep);
     }
     tl.eventCallback('onUpdate', function () {
@@ -159,9 +159,13 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function exit(card) {
     var tl = gsap.timeline({ defaults: { ease: 'none' } });
+    var shift = captionShift(card);
     tl.to(card.parts, {
       autoAlpha: 0,
-      yPercent: bp() === 'desktop' ? -60 : -100,
+      y: -shift,
+      yPercent: 0,
+      x: 0,
+      xPercent: 0,
       duration: exitText()
     }, 0);
     tl.to(card.media, {
@@ -190,14 +194,22 @@ document.addEventListener('DOMContentLoaded', function () {
     return tl;
   }
 
+  function captionShift(card) {
+    var box = card.item.querySelector('.offers__text');
+    var h = box ? box.offsetHeight : 120;
+    return Math.max(24, Math.round(h * (cfg.textFrom / 100)));
+  }
+  function flatImage(img, opacity) {
+    gsap.set(img, { scale: 1, x: 0, y: 0, xPercent: 0, yPercent: 0, rotation: 0, opacity: opacity, transformOrigin: '50% 50%' });
+  }
   function prime() {
     applyBox();
-    gsap.set(cards[0].media, { scale: cfg.introScale, yPercent: cfg.introY, y: 0, opacity: 1 });
-    gsap.set(cards[0].img, { scale: cfg.innerFrom, opacity: 1 });
+    gsap.set(cards[0].media, { scale: cfg.introScale, yPercent: cfg.introY, y: 0, x: 0, xPercent: 0, opacity: 1 });
+    flatImage(cards[0].img, 1);
     cards.slice(1).forEach(function (card, n) {
       var depth = n + 1;
-      gsap.set(card.media, { scale: 1 - cfg.stackScale * depth, yPercent: cfg.stackY * depth, y: 0, opacity: 1 });
-      gsap.set(card.img, { scale: 1, opacity: Math.max(0.62, 1 - 0.16 * depth) });
+      gsap.set(card.media, { scale: 1 - cfg.stackScale * depth, yPercent: cfg.stackY * depth, y: 0, x: 0, xPercent: 0, opacity: 1 });
+      flatImage(card.img, Math.max(0.62, 1 - 0.16 * depth));
     });
     cards.forEach(function (card, i) {
       gsap.set(card.parts, { autoAlpha: 0, yPercent: i === 0 ? cfg.textFrom : 50 });
